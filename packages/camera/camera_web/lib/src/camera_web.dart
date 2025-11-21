@@ -126,61 +126,67 @@ class CameraPlugin extends CameraPlatform {
 
       // Map video input devices to camera descriptions.
       for (final web.MediaDeviceInfo videoInputDevice in videoInputDevices) {
-        // Get the video stream for the current video input device
-        // to later use for the available video tracks.
-        final web.MediaStream videoStream = await _getVideoStreamForDevice(
-          videoInputDevice.deviceId,
-        );
-
-        // Get all video tracks in the video stream
-        // to later extract the lens direction from the first track.
-        final List<web.MediaStreamTrack> videoTracks = videoStream
-            .getVideoTracks()
-            .toDart;
-
-        if (videoTracks.isNotEmpty) {
-          // Get the facing mode from the first available video track.
-          final String? facingMode = _cameraService.getFacingModeForVideoTrack(
-            videoTracks.first,
+        try {
+          // Get the video stream for the current video input device
+          // to later use for the available video tracks.
+          final web.MediaStream videoStream = await _getVideoStreamForDevice(
+            videoInputDevice.deviceId,
           );
 
-          // Get the lens direction based on the facing mode.
-          // Fallback to the external lens direction
-          // if the facing mode is not available.
-          final CameraLensDirection lensDirection = facingMode != null
-              ? _cameraService.mapFacingModeToLensDirection(facingMode)
-              : CameraLensDirection.external;
+          // Get all video tracks in the video stream
+          // to later extract the lens direction from the first track.
+          final List<web.MediaStreamTrack> videoTracks = videoStream
+              .getVideoTracks()
+              .toDart;
 
-          // Create a camera description.
-          //
-          // The name is a camera label which might be empty
-          // if no permissions to media devices have been granted.
-          //
-          // MediaDeviceInfo.label:
-          // https://developer.mozilla.org/en-US/docs/Web/API/MediaDeviceInfo/label
-          //
-          // Sensor orientation is currently not supported.
-          final CameraDescription camera = CameraDescription(
-            name: videoInputDevice.label,
-            lensDirection: lensDirection,
-            sensorOrientation: 0,
-          );
+          if (videoTracks.isNotEmpty) {
+            // Get the facing mode from the first available video track.
+            final String? facingMode = _cameraService.getFacingModeForVideoTrack(
+              videoTracks.first,
+            );
 
-          final CameraMetadata cameraMetadata = CameraMetadata(
-            deviceId: videoInputDevice.deviceId,
-            facingMode: facingMode,
-          );
+            // Get the lens direction based on the facing mode.
+            // Fallback to the external lens direction
+            // if the facing mode is not available.
+            final CameraLensDirection lensDirection = facingMode != null
+                ? _cameraService.mapFacingModeToLensDirection(facingMode)
+                : CameraLensDirection.external;
 
-          cameras.add(camera);
+            // Create a camera description.
+            //
+            // The name is a camera label which might be empty
+            // if no permissions to media devices have been granted.
+            //
+            // MediaDeviceInfo.label:
+            // https://developer.mozilla.org/en-US/docs/Web/API/MediaDeviceInfo/label
+            //
+            // Sensor orientation is currently not supported.
+            final CameraDescription camera = CameraDescription(
+              name: videoInputDevice.label,
+              lensDirection: lensDirection,
+              sensorOrientation: 0,
+            );
 
-          camerasMetadata[camera] = cameraMetadata;
+            final CameraMetadata cameraMetadata = CameraMetadata(
+              deviceId: videoInputDevice.deviceId,
+              facingMode: facingMode,
+            );
 
-          // Release the camera stream of the current video input device.
-          for (final web.MediaStreamTrack videoTrack in videoTracks) {
-            videoTrack.stop();
+            cameras.add(camera);
+
+            camerasMetadata[camera] = cameraMetadata;
+
+            // Release the camera stream of the current video input device.
+            for (final web.MediaStreamTrack videoTrack in videoTracks) {
+              videoTrack.stop();
+            }
+          } else {
+            // Ignore as no video tracks exist in the current video input device.
+            continue;
           }
-        } else {
-          // Ignore as no video tracks exist in the current video input device.
+        
+        } on CameraWebException catch (e) {
+          _addCameraErrorEvent(e);
           continue;
         }
       }
